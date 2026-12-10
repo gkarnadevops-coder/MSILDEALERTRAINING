@@ -1,0 +1,36 @@
+:root{--bg:#f5f6f8;--card:#fff;--ink:#14213d;--mute:#5b6577;--line:#e2e6ee;--brand:#0b3d91;--red:#c62828;--amber:#e08a00;--green:#2e7d32;--l1:#9aa5b8;--l2:#4f8fd6;--l3:#1f6f43;--l4:#7a3db8}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1420;--card:#181f2e;--ink:#eef1f7;--mute:#a3adc2;--line:#2a3347;--brand:#7aa7ff;--red:#ef6a6a;--amber:#f2b04a;--green:#5fc474;--l1:#7d889c;--l2:#6aa6f0;--l3:#4fb37e;--l4:#b98af0}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header:not(:empty){background:var(--brand);color:#fff;padding:14px 16px}
+@media(prefers-color-scheme:dark){header:not(:empty){background:#12234a}}
+.hrow{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;max-width:1100px;margin:auto}
+header h1{margin:0;font-size:19px}header p{margin:2px 0 0;font-size:13px;opacity:.85}.who{text-align:right;font-size:13px}.wl{color:#fff}
+.tabs{display:flex;gap:8px;padding:12px 0;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 16px;border-radius:999px;font-size:15px;cursor:pointer;min-height:44px}
+.tab.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+@media(prefers-color-scheme:dark){.tab.on{color:#0b1020}}
+main{padding:12px 16px 32px;max-width:1100px;margin:auto}
+.ttl{margin:0 0 8px;font-size:20px}
+.note{font-size:12.5px;color:var(--mute);background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:8px 12px}
+.mute{color:var(--mute)}
+.grid{display:grid;gap:12px}.k4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.k2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+.card h2{margin:0 0 10px;font-size:15px}
+.kpi .v{font-size:26px;font-weight:700;line-height:1.1}.kpi .l{font-size:13px;color:var(--mute);margin-top:4px}
+.red{color:var(--red)}.amber{color:var(--amber)}.green{color:var(--green)}
+.bar{height:14px;border-radius:7px;background:var(--line);overflow:hidden}.bar>i{display:block;height:100%}
+.row{display:flex;align-items:center;gap:10px;margin:10px 0;flex-wrap:wrap}.row b{min-width:110px}.row .bar{flex:1;min-width:120px}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;font-size:13px;color:#fff;white-space:nowrap}
+.L1{background:var(--l1)}.L2{background:var(--l2)}.L3{background:var(--l3)}.L4{background:var(--l4)}.L0{background:var(--mute)}
+.alert{padding:10px 12px;border-left:5px solid var(--red);background:color-mix(in srgb,var(--red) 10%,var(--card));border-radius:8px;margin:8px 0;font-size:14px}
+.alert.a{border-color:var(--amber);background:color-mix(in srgb,var(--amber) 12%,var(--card))}
+.alert.g{border-color:var(--green);background:color-mix(in srgb,var(--green) 12%,var(--card))}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:600}
+.scroll{overflow-x:auto}
+select,input{font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:40px;max-width:100%}
+input{width:110px}.assump{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.assump label{font-size:12.5px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+.big{font-size:22px;font-weight:700}.step{display:flex;gap:10px;align-items:center;margin:10px 0}.dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;background:var(--line);flex:none}
+.dot.d{background:var(--green)}
+.link{cursor:pointer;text-decoration:underline;color:var(--brand)}
+.lg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:4px}.lg i{display:inline-block;width:14px;height:0;border-top:3px solid;margin-right:5px;vertical-align:middle}
