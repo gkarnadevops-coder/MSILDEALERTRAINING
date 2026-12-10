@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SHEV Skill Readiness - Dealer Training Prototype</title>
-<meta name="claude:search" content="Dealer training prototype with separate logins for MSIL management, dealers and employees. Data and logins come from a Google Sheet through an Apps Script backend; each user only receives their own data. Resembles a KPI dashboard with sign-in.">
+<meta name="claude:search" content="Dealer training prototype with separate logins for MSIL management, dealers and employees. Data, logins, assumptions and employee assessments live in a Google Sheet through an Apps Script backend; every portal updates when an employee completes an assessment. Resembles a KPI dashboard with sign-in and a quiz.">
 <style>
 :root{--bg:#f5f6f8;--card:#fff;--ink:#14213d;--mute:#5b6577;--line:#e2e6ee;--brand:#0b3d91;--red:#c62828;--amber:#e08a00;--green:#2e7d32;--l1:#9aa5b8;--l2:#4f8fd6;--l3:#1f6f43;--l4:#7a3db8}
 @media(prefers-color-scheme:dark){:root{--bg:#0f1420;--card:#181f2e;--ink:#eef1f7;--mute:#a3adc2;--line:#2a3347;--brand:#7aa7ff;--red:#ef6a6a;--amber:#f2b04a;--green:#5fc474;--l1:#7d889c;--l2:#6aa6f0;--l3:#4fb37e;--l4:#b98af0}}
@@ -42,6 +42,10 @@ input{width:110px}.assump{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.
 .dot.d{background:var(--green)}
 .link{cursor:pointer;text-decoration:underline;color:var(--brand)}
 .lg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:4px}.lg i{display:inline-block;width:14px;height:0;border-top:3px solid;margin-right:5px;vertical-align:middle}
+
+.opt{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:8px 0;cursor:pointer;min-height:44px}
+.opt input{width:auto;min-height:0;margin:0}
+.who .link{color:#fff}
 
 </style>
 </head>
@@ -126,10 +130,10 @@ window.TRAINING = [
     return {rep:round1(rep),exp:round1(exp),mat:mat==null?null:round1(mat),rating:rating}};
   window.buildData=function(dealerRows,empRows){
   var map={};
-  var dealers=dealerRows.map(function(d){var o={id:d.id,region:d.region,share:d.share,emps:[],c:0,t:0};map[d.id]=o;return o});
+  var dealers=dealerRows.map(function(d){var o={id:d.id,region:d.region,share:d.share,reqQ:d.reqQ||null,emps:[],c:0,t:0};map[d.id]=o;return o});
   empRows.forEach(function(e){
     var emp={id:e.id,dealer:e.dealer,role:e.role,years:e.years,repairs:e.repairs,modulesDone:e.modulesDone,matrix:e.matrix,
-      matrixDate:e.matrixDaysAgo==null?null:addDays(-e.matrixDaysAgo),nextAssessment:addDays(e.nextAssessmentInDays)};
+      matrixDate:e.matrixDate||(e.matrixDaysAgo==null?null:addDays(-e.matrixDaysAgo)),nextAssessment:e.nextAssessment||addDays(e.nextAssessmentInDays)};
     var s=window.scoreOf(emp);emp.scores=s;emp.rating=s.rating;emp.lv=window.lvOf(s.rating);
     map[e.dealer].emps.push(emp)});
   dealers.forEach(function(d){
@@ -142,7 +146,7 @@ window.TRAINING = [
 </script>
 <script>
 (function(){
-var C=window.CONFIG,T=window.TRAINING,AU=window.AUTH||{},DL=window.DATA?window.DATA.dealers:[],V=C.volume,RC=C.rating,TOT=T.length,BACK=!!C.backendUrl,busy=false,restoring=false,lu0="",saved=null;
+var C=window.CONFIG,T=window.TRAINING,AU=window.AUTH||{},DL=window.DATA?window.DATA.dealers:[],V=C.volume,RC=C.rating,TOT=T.length,BACK=!!C.backendUrl,busy=false,restoring=false,lu0="",saved=null,quiz=null,note="",cfgMsg="",lastSync=null,lastHash="";
 var LV={0:"Not assessed",1:"L1 Aware",2:"L2 Trained",3:"L3 Certified",4:"L4 Expert"};
 var QS=[],QL=[],qy=C.startYear,qq=C.startQuarter,k;
 for(k=0;k<C.quarters;k++){QS.push("Q"+qq+"'"+String(qy).slice(2));QL.push("Q"+qq+" "+qy+(k==1?" (launch quarter)":""));qq++;if(qq>4){qq=1;qy++}}
@@ -160,7 +164,7 @@ function kpi(v,l,c){return '<div class="card kpi"><div class="v '+(c||"")+'">'+v
 function pill(l){return '<span class="pill L'+l+'">'+LV[l]+'</span>'}
 function rt(e){return e.rating==null?"-":e.rating.toFixed(1)}
 function vol(qi){return V.q1*Math.pow(1+V.growthPct/100,qi)}
-function req(d,qi){return Math.max(V.minPerDealer,Math.ceil(vol(qi)*V.visitPct/100*d.share*V.hoursPerVisit/V.productiveHoursPerQuarter))}
+function req(d,qi){if(d.reqQ)return d.reqQ[qi];return Math.max(V.minPerDealer,Math.ceil(vol(qi)*V.visitPct/100*d.share*V.hoursPerVisit/V.productiveHoursPerQuarter))}
 function dstat(d,qi){var q=req(d,qi);return{r:q,c:d.c,t:d.t,gap:Math.max(0,q-d.c),hire:Math.max(0,q-d.c-d.t),cov:Math.min(d.c,q)}}
 function agg(list,qi){var o={r:0,c:0,t:0,gap:0,hire:0,cov:0,n:0,green:0,amber:0,red:0};
  list.forEach(function(d){var s=dstat(d,qi),p=100*s.cov/s.r;o.r+=s.r;o.c+=d.c;o.t+=d.t;o.gap+=s.gap;o.hire+=s.hire;o.cov+=s.cov;o.n+=d.emps.length;if(p>=80)o.green++;else if(p>=40)o.amber++;else o.red++});
@@ -184,7 +188,7 @@ function dealerTable(list){return '<div class="scroll"><table><tr><th>Dealership
 /* ---------- MSIL management ---------- */
 function assump(){return '<div class="card" style="margin-bottom:12px"><h2>Assumptions (MSIL management only, editable)</h2><div class="assump">'+
  [["q1","Q1 2028 SHEV vehicles sold"],["growthPct","Growth per quarter (%)"],["visitPct","Vehicles visiting for service per quarter (% of that quarter\'s sales)"],["hoursPerVisit","Service time per visit (hours)"],["productiveHoursPerQuarter","Productive hours per technician per quarter"],["minPerDealer","Minimum certified technicians per dealership"]].map(function(a){return '<label>'+a[1]+'<input type="number" value="'+V[a[0]]+'" onchange="shev.v(\''+a[0]+'\',this.value)"></label>'}).join('')+
- '</div><div style="font-size:12px;color:var(--mute);margin-top:8px">Defaults come from js/config.js; edits here last until you refresh. Each dealership gets an illustrative share of volume (average 0.1%). Required = vehicles sold x visit % x share x hours per visit / productive hours, rounded up, never below the minimum. Certified = rating 6+.</div></div>'}
+ '</div><div style="font-size:12px;color:var(--mute);margin-top:8px">'+(BACK?'Saved in the backend Sheet (Config tab) and used in every portal.'+(cfgMsg?' <b>'+cfgMsg+'</b>':''):'Defaults come from js/config.js; edits here last until you refresh.')+' Each dealership gets an illustrative share of volume (average 0.1%). Required = vehicles sold x visit % x share x hours per visit / productive hours, rounded up, never below the minimum. Certified = rating 6+.</div></div>'}
 function mgmt(){var t=agg(DL,selQ),worst=DL.slice().sort(function(a,b){return dstat(b,selQ).gap-dstat(a,selQ).gap||a.id.localeCompare(b.id)}).slice(0,10),none=DL.filter(function(d){return d.c==0}).length;
  return assump()+qsel()+'<div class="grid k4">'+kpi(fmt(t.r),"Technicians required, "+QS[selQ])+kpi(fmt(t.c),"Certified today (rating 6+)",col(t.p))+kpi(fmt(t.gap),"Gap to close",t.gap?"red":"green")+kpi(t.p+"%","Readiness",col(t.p))+'</div>'+
  '<div class="grid k2" style="margin-top:12px"><div class="card"><h2>Required vs ready, '+QS[0]+' to '+QS[QS.length-1]+'</h2>'+chart(DL)+'</div>'+
@@ -207,7 +211,7 @@ function emp(di,ei){var d=DL[di],e=d.emps[ei],r=e.rating,lv=e.lv,sc=e.scores,nt=
   kpi(dt(e.nextAssessment),"Next assessment, "+dleft(e.nextAssessment).replace(/<[^>]+>/g,""))+
   kpi(r==null?"Pending":lv==4?"Top level":gap.toFixed(1)+" points",r==null?"Gap shown after first assessment":lv==4?"You are at L4 Expert":"Gap to "+LV[lv+1]+" (rating "+nt+")",r==null?"":lv==4?"green":"amber")+
   kpi(e.modulesDone+" / "+TOT,"Training modules completed");
- h+='<h2 class="ttl">'+e.id+' <small class="mute">· '+d.id+'</small></h2><div class="row"><b>My level</b>'+pill(lv)+'</div><div class="grid k4">'+cards+'</div>';
+ h+='<h2 class="ttl">'+e.id+' <small class="mute">· '+d.id+'</small></h2><div class="row"><b>My level</b>'+pill(lv)+'</div><div class="grid k4">'+cards+'</div>'+assessCard(e);
  /* goals */
  h+='<div class="card" style="margin-top:12px"><h2>My goals and timelines</h2>'+C.goals.map(function(g){var done=(g.minModules!=null&&e.modulesDone>=g.minModules)||(g.minRating!=null&&r!=null&&r>=g.minRating),n=daysTo(g.date),st=done?'<span class="pill L3">Done</span>':n<0?'<span class="pill" style="background:var(--red)">Overdue</span>':n<=180?'<span class="pill" style="background:var(--amber)">Due soon</span>':'<span class="pill L1">Upcoming</span>';
   return '<div class="step"><span class="dot '+(done?'d':'')+'">'+(done?'✓':'•')+'</span><span style="flex:1"><b>'+g.label+'</b><br><small class="mute">By '+dt(g.date)+' · '+(done?'completed':dleft(g.date))+'</small></span>'+st+'</div>'}).join('')+'</div>';
@@ -237,15 +241,49 @@ function gapBlock(e,gap,nt){var r=e.rating,sc=e.scores;
 
 /* ---------- backend (Google Apps Script) ---------- */
 function api(b){return fetch(C.backendUrl,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(b)}).then(function(r){return r.json()})}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function install(x){
+ if(x.training&&x.training.length){window.TRAINING=T=x.training;TOT=T.length}
+ if(x.config){for(var k in x.config)V[k]=Number(x.config[k])}
+ window.buildData(x.dealers,x.employees);DL=window.DATA.dealers;lastSync=new Date();
+ lastHash=JSON.stringify([x.dealers,x.employees,x.config])}
+function locate(role,user){var s={},i,j,u=String(user).toUpperCase();
+ if(role=="dealer"){for(i=0;i<DL.length;i++)if(DL[i].id.toUpperCase()==u)s.d=i}
+ if(role=="employee"){for(i=0;i<DL.length;i++)for(j=0;j<DL[i].emps.length;j++)if(DL[i].emps[j].id.toUpperCase()==u){s.d=i;s.e=j}}
+ return s}
 function load(token,role,user){return api({action:"data",token:token}).then(function(x){
  if(!x||!x.ok)throw new Error(x&&x.error||"Could not load data.");
- if(x.training&&x.training.length){window.TRAINING=T=x.training;TOT=T.length}
- window.buildData(x.dealers,x.employees);DL=window.DATA.dealers;
- var s={role:role,user:user,token:token},i,j;
- if(role=="dealer"){for(i=0;i<DL.length;i++)if(DL[i].id.toUpperCase()==String(user).toUpperCase())s.d=i}
- if(role=="employee"){for(i=0;i<DL.length;i++)for(j=0;j<DL[i].emps.length;j++)if(DL[i].emps[j].id.toUpperCase()==String(user).toUpperCase()){s.d=i;s.e=j}}
+ install(x);var s={role:role,user:user,token:token},l=locate(role,user);s.d=l.d;s.e=l.e;
  if(role!="management"&&s.d==null)throw new Error("No data found for this user.");
  session=s;nav={s:"home",d:0,e:0};busy=false;restoring=false;save();render()})}
+function sync(){return api({action:"data",token:session.token}).then(function(x){
+ if(!x||!x.ok)throw new Error(x&&x.error||"sync");install(x);var l=locate(session.role,session.user);if(l.d!=null){session.d=l.d;session.e=l.e}})}
+function stamp(){return lastSync?lastSync.toLocaleTimeString("en-IN"):""}
+setInterval(function(){
+ if(!BACK||!session||!session.token||busy||quiz||document.hidden)return;
+ var a=document.activeElement;if(a&&(a.tagName=="INPUT"||a.tagName=="SELECT"))return;
+ api({action:"data",token:session.token}).then(function(x){
+  if(!x||!x.ok){if(x&&/expired/i.test(x.error||"")){session=null;save();render()}return}
+  var h=JSON.stringify([x.dealers,x.employees,x.config]);
+  if(h!==lastHash){install(x);var l=locate(session.role,session.user);if(l.d!=null){session.d=l.d;session.e=l.e}render()}
+  else{lastSync=new Date();var el2=document.getElementById("sync");if(el2)el2.textContent="Live, updated "+stamp()}
+ }).catch(function(){})},10000);
+
+/* ---------- assessment (employee) ---------- */
+function assessCard(e){
+ if(!BACK||!session||session.role!="employee")return"";var nm=T[e.modulesDone];
+ if(!nm)return '<div class="card" style="margin-top:12px"><h2>Assessments</h2><div class="alert g">You have completed all '+TOT+' modules.</div></div>';
+ return '<div class="card" style="margin-top:12px"><h2>My next assessment</h2><div class="row"><b>Module '+(e.modulesDone+1)+'</b><span>'+esc(nm.title)+'</span></div><div style="font-size:13px;color:var(--mute)">3 questions, pass mark 2 correct. Your score is added to your skill matrix and updates your rating and level for everyone who can see you.</div><div class="row"><button class="tab on" onclick="shev.startAssess()">Start assessment</button></div></div>'}
+function quizView(){var q=quiz;
+ if(q.loading)return '<div class="card">Loading questions...</div>';
+ if(q.sending)return '<div class="card">Submitting your answers...</div>';
+ if(q.result){var r=q.result;
+  return '<div class="card"><h2>Assessment result</h2><div class="big '+(r.passed?'green':'red')+'">'+(r.passed?'Passed':'Not passed. Please try again')+'</div>'+
+  '<div class="row"><b>Score</b><span>'+r.correct+' of '+r.total+' correct (module score '+r.score+'/10)</span></div>'+
+  (r.passed?'<div class="row"><b>Rating</b><span>'+(r.before==null?'none':r.before.toFixed(1))+' → <b>'+(r.after==null?'-':r.after.toFixed(1))+'</b></span></div><div class="row"><b>Level</b><span>'+LV[r.lvBefore]+' → <b>'+LV[r.lvAfter]+'</b></span></div>'+(r.lvAfter>r.lvBefore?'<div class="alert g">Level up! Your dealership and MSIL management now see your new status.</div>':'<div class="alert a">Your rating and progress are updated for your dealership and MSIL management.</div>'):'<div class="alert a">Review the module and take the assessment again.</div>')+
+  '<div class="row"><button class="tab on" onclick="shev.closeQuiz()">Back to my dashboard</button></div></div>'}
+ return '<div class="card"><h2>Module '+esc(q.module.id)+': '+esc(q.module.title)+'</h2>'+q.questions.map(function(x,i){return '<div style="margin:16px 0"><b>'+(i+1)+'. '+esc(x.q)+'</b>'+x.options.map(function(o,j){return '<label class="opt"><input type="radio" name="q'+i+'"'+(q.answers[i]===j?' checked':'')+' onchange="shev.pick('+i+','+j+')"><span>'+esc(o)+'</span></label>'}).join('')+'</div>'}).join('')+
+  '<div class="row"><button class="tab on" onclick="shev.submit()"'+(q.answers.filter(function(a){return a!=null}).length<q.questions.length?' disabled':'')+'>Submit answers</button><button class="tab" onclick="shev.closeQuiz()">Cancel</button></div></div>'}
 
 /* ---------- login and shell ---------- */
 function loginScreen(){var tabs=[["management","MSIL Management"],["dealer","Dealer"],["employee","Employee"]],hint={management:"Demo: msil / msil@123",dealer:"Demo: D001 / dlr@001",employee:"Demo: E0001 / emp@0001"};
@@ -262,13 +300,15 @@ function render(){
  if(!canGo(nav.s,nav.d,nav.e))nav=session.role=="management"?{s:"home",d:0,e:0}:{s:"dealer",d:session.d,e:0};
  var who=session.role=="management"?"MSIL Management":session.role=="dealer"?DL[session.d].id:DL[session.d].emps[session.e].id;
  var canBack=(session.role=="management"&&nav.s!="home")||(session.role=="dealer"&&nav.s=="emp");
- hd.innerHTML='<div class="hrow"><div><h1>SHEV Skill Readiness</h1><p>Dealer training prototype · launch June 2028'+(session.role=="management"?' · '+fmt(DL.length)+' dealerships · '+fmt(DL.reduce(function(a,d){return a+d.emps.length},0))+' employees':'')+'</p></div><div class="who">'+who+'<br><a class="link wl" onclick="shev.logout()">Log out</a></div></div>';
- ap.innerHTML=(canBack?'<div class="row"><button class="tab" onclick="shev.back()">← Back</button></div>':'')+(nav.s=="home"?mgmt():nav.s=="dealer"?dlr(nav.d):emp(nav.d,nav.e))}
+ hd.innerHTML='<div class="hrow"><div><h1>SHEV Skill Readiness</h1><p>Dealer training prototype · launch June 2028'+(session.role=="management"?' · '+fmt(DL.length)+' dealerships · '+fmt(DL.reduce(function(a,d){return a+d.emps.length},0))+' employees':'')+'</p></div><div class="who">'+who+'<br>'+(BACK?'<span id="sync">Live, updated '+stamp()+'</span><br><a class="link wl" onclick="shev.refresh()">Refresh</a> · ':'')+'<a class="link wl" onclick="shev.logout()">Log out</a></div></div>';
+ ap.innerHTML=(note?'<div class="alert a">'+esc(note)+'</div>':'')+(quiz?quizView():'')+(quiz?'':(canBack?'<div class="row"><button class="tab" onclick="shev.back()">← Back</button></div>':'')+(nav.s=="home"?mgmt():nav.s=="dealer"?dlr(nav.d):emp(nav.d,nav.e)))}
 window.shev={
  go:function(s,d,e){nav={s:s,d:d||0,e:e||0};render();window.scrollTo(0,0)},
  back:function(){nav=nav.s=="emp"&&session.role!="employee"?{s:"dealer",d:nav.d,e:0}:{s:"home",d:0,e:0};render();window.scrollTo(0,0)},
  q:function(i){selQ=i;render()},
- v:function(key,val){V[key]=Math.max(0,+val||0);render()},
+ v:function(key,val){V[key]=Math.max(0,+val||0);
+  if(BACK&&session&&session.token){cfgMsg="Saving...";api({action:"saveConfig",token:session.token,values:V}).then(function(r){cfgMsg=r&&r.ok?"Saved to backend.":(r&&r.error)||"Could not save.";lastHash=""}).catch(function(){cfgMsg="Could not save. Check your connection."}).then(render)}
+  render()},
  tab:function(t){loginTab=t;loginErr="";render()},
  login:function(){var u=el("lu").value.trim().toUpperCase(),p=el("lp").value,ok=false,i,j;
   if(BACK){if(busy)return;lu0=el("lu").value.trim();busy=true;loginErr="";render();
@@ -279,7 +319,15 @@ window.shev={
   else if(has(AU.employee)){for(i=0;i<DL.length&&!ok;i++)for(j=0;j<DL[i].emps.length;j++)if(DL[i].emps[j].id==u){ok=true;session={role:"employee",d:i,e:j};break}}
   if(!ok){loginErr="Wrong ID or password. "+({management:"Use the user name msil.",dealer:"Dealer IDs look like D001 (password dlr@001).",employee:"Employee IDs look like E0001, 4 digits (password emp@0001)."})[loginTab];render();return}
   loginErr="";nav={s:"home",d:0,e:0};save();render()},
- logout:function(){if(BACK&&session&&session.token)api({action:"logout",token:session.token}).catch(function(){});session=null;if(BACK){DL=[];window.DATA=null}save();loginErr="";render()}};
+ refresh:function(){if(!BACK||!session)return;note="";sync().then(render).catch(function(e){note="Could not refresh: "+(e&&e.message||"");render()})},
+ startAssess:function(){var e=DL[session.d].emps[session.e],m=T[e.modulesDone];if(!m)return;note="";quiz={loading:true};render();
+  api({action:"assessment",token:session.token,moduleId:m.id}).then(function(r){if(!r||!r.ok)throw new Error(r&&r.error||"Could not load the assessment.");quiz={module:r.module,questions:r.questions,answers:[]};render()}).catch(function(err){quiz=null;note=err&&err.message||"Could not load the assessment.";render()})},
+ pick:function(i,j){if(quiz&&quiz.answers){quiz.answers[i]=j;render()}},
+ submit:function(){if(!quiz||quiz.sending)return;var e=DL[session.d].emps[session.e],before=e.rating,lvB=e.lv,mod=quiz.module,ans=quiz.answers.slice();quiz={sending:true};render();
+  api({action:"submit",token:session.token,moduleId:mod.id,answers:ans}).then(function(r){if(!r||!r.ok)throw new Error(r&&r.error||"Could not submit.");
+   return sync().then(function(){var n=DL[session.d].emps[session.e];quiz={result:{passed:r.passed,correct:r.correct,total:r.total,score:r.score,before:before,after:n.rating,lvBefore:lvB,lvAfter:n.lv}};render()})}).catch(function(err){quiz=null;note=err&&err.message||"Could not submit.";render()})},
+ closeQuiz:function(){quiz=null;note="";render()},
+ logout:function(){quiz=null;note="";if(BACK&&session&&session.token)api({action:"logout",token:session.token}).catch(function(){});session=null;if(BACK){DL=[];window.DATA=null}save();loginErr="";render()}};
 if(BACK&&saved&&saved.token){restoring=true;render();load(saved.token,saved.role,saved.user).catch(function(){restoring=false;session=null;save();render()})}else render();
 })();
 
