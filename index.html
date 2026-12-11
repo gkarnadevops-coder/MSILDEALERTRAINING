@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SHEV Skill Readiness - Dealer Training Prototype</title>
+<title>New Tech Readiness - Dealer Training Prototype</title>
 <meta name="claude:search" content="Dealer training prototype with separate logins for MSIL management, dealers and employees. Data, logins, assumptions and employee assessments live in a Google Sheet through an Apps Script backend; every portal updates when an employee completes an assessment. Resembles a KPI dashboard with sign-in and a quiz.">
 <style>
 :root{--bg:#f5f6f8;--card:#fff;--ink:#14213d;--mute:#5b6577;--line:#e2e6ee;--brand:#0b3d91;--red:#c62828;--amber:#e08a00;--green:#2e7d32;--l1:#9aa5b8;--l2:#4f8fd6;--l3:#1f6f43;--l4:#7a3db8}
@@ -186,9 +186,32 @@ function qsel(){return '<div class="row"><b>Plan for quarter</b><select onchange
 function dealerTable(list){return '<div class="scroll"><table><tr><th>Dealership</th><th>Required</th><th>Certified</th><th>In training</th><th>Gap</th><th>Readiness</th></tr>'+list.map(function(d){var s=dstat(d,selQ),p=Math.round(100*s.cov/s.r);return '<tr><td><span class="link" onclick="shev.go(\'dealer\','+DL.indexOf(d)+')">'+d.id+'</span></td><td>'+s.r+'</td><td>'+s.c+'</td><td>'+s.t+'</td><td class="'+(s.gap?'red':'green')+'">'+s.gap+'</td><td class="'+col(p)+'"><b>'+p+'%</b></td></tr>'}).join('')+'</table></div>'}
 
 /* ---------- MSIL management ---------- */
-function assump(){return '<div class="card" style="margin-bottom:12px"><h2>Assumptions (MSIL management only, editable)</h2><div class="assump">'+
- [["q1","Q1 2028 SHEV vehicles sold"],["growthPct","Growth per quarter (%)"],["visitPct","Vehicles visiting for service per quarter (% of that quarter\'s sales)"],["hoursPerVisit","Service time per visit (hours)"],["productiveHoursPerQuarter","Productive hours per technician per quarter"],["minPerDealer","Minimum certified technicians per dealership"]].map(function(a){return '<label>'+a[1]+'<input type="number" value="'+V[a[0]]+'" onchange="shev.v(\''+a[0]+'\',this.value)"></label>'}).join('')+
- '</div><div style="font-size:12px;color:var(--mute);margin-top:8px">'+(BACK?'Saved in the backend Sheet (Config tab) and used in every portal.'+(cfgMsg?' <b>'+cfgMsg+'</b>':''):'Defaults come from js/config.js; edits here last until you refresh.')+' Each dealership gets an illustrative share of volume (average 0.1%). Required = vehicles sold x visit % x share x hours per visit / productive hours, rounded up, never below the minimum. Certified = rating 6+.</div></div>'}
+function kfmt(n){n=Math.round(n);return n>=100000?(n/100000).toFixed(1).replace(/\.0$/,"")+" L":n>=1000?(n/1000).toFixed(n>=10000?0:1).replace(/\.0$/,"")+"k":String(n)}
+function barSvg(vals,color,title){
+ var n=vals.length,w=320,h=170,x0=8,bw=24,gap=(w-x0-8-n*bw)/n,mx=Math.max.apply(null,vals)*1.2||1,y=function(v){return 138-v*(110/mx)},i,s='<svg viewBox="0 0 '+w+' '+h+'" width="100%" role="img" aria-label="'+title+'">';
+ for(i=0;i<n;i++){var x=x0+gap/2+i*(bw+gap);s+='<rect x="'+x+'" y="'+y(vals[i])+'" width="'+bw+'" height="'+(138-y(vals[i]))+'" rx="4" fill="var(--'+color+')"/><text x="'+(x+bw/2)+'" y="'+(y(vals[i])-5)+'" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ink)">'+kfmt(vals[i])+'</text><text x="'+(x+bw/2)+'" y="154" text-anchor="middle" font-size="9" fill="var(--mute)">'+QS[i].replace("'","’")+'</text>'}
+ return s+'<line x1="'+x0+'" x2="'+(w-8)+'" y1="138" y2="138" stroke="var(--line)"/></svg>'}
+function donutSvg(parts,centre,title){
+ var r=44,cx=60,cy=60,C2=2*Math.PI*r,tot=parts.reduce(function(a,p){return a+p.v},0)||1,off=0,s='<svg viewBox="0 0 120 120" width="130" height="130" role="img" aria-label="'+title+'"><circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="var(--line)" stroke-width="16"/>';
+ parts.forEach(function(p){var l=C2*p.v/tot;s+='<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="var(--'+p.c+')" stroke-width="16" stroke-dasharray="'+l+' '+(C2-l)+'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 '+cx+' '+cy+')"/>';off+=l});
+ return s+'<text x="60" y="65" text-anchor="middle" font-size="15" font-weight="800" fill="var(--ink)">'+centre+'</text></svg>'}
+function donutBlock(title,parts,centre){
+ return '<div class="card" style="text-align:center"><h2>'+title+'</h2>'+donutSvg(parts,centre,title)+'<div style="font-size:12.5px;text-align:left;margin-top:6px">'+parts.map(function(p){return '<div><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--'+p.c+');margin-right:6px"></span>'+p.l+': <b>'+p.t+'</b></div>'}).join('')+'</div></div>'}
+function assump(){
+ var n=C.quarters,sold=[],visits=[],hours=[],yrs={},k;
+ for(k=0;k<n;k++){var v=vol(k),vi=v*V.visitPct/100,y=C.startYear+Math.floor((C.startQuarter-1+k)/4);sold.push(v);visits.push(vi);hours.push(vi*V.hoursPerVisit);yrs[y]=yrs[y]||{s:0,h:0};yrs[y].s+=v;yrs[y].h+=vi*V.hoursPerVisit}
+ var ys=Object.keys(yrs),yc=["brand","amber","green","l4"],totS=sold.reduce(function(a,b){return a+b},0),totH=hours.reduce(function(a,b){return a+b},0);
+ var facts=[["Q1 "+C.startYear+" SHEV vehicles sold",fmt(V.q1)],["Growth per quarter",V.growthPct+"%"],["Vehicles visiting for service",V.visitPct+"% of that quarter's sales"],["Service time per visit",V.hoursPerVisit+" hours"],["Productive hours per technician per quarter",fmt(V.productiveHoursPerQuarter)],["Minimum certified technicians per dealership",V.minPerDealer]];
+ return '<div class="card" style="margin-bottom:12px"><h2>Assumptions (MSIL management only)</h2>'+
+ '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px">'+facts.map(function(f){return '<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px"><div style="font-size:12px;color:var(--mute)">'+f[0]+'</div><div style="font-size:16px;font-weight:700">'+f[1]+'</div></div>'}).join('')+'</div>'+
+ '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px">'+
+ '<div class="card"><h2>Vehicles sold per quarter</h2>'+barSvg(sold,"brand","Vehicles sold per quarter")+'</div>'+
+ '<div class="card"><h2>Vehicles visiting for service</h2>'+barSvg(visits,"amber","Vehicles visiting for service per quarter")+'</div>'+
+ '<div class="card"><h2>Service workload (hours)</h2>'+barSvg(hours,"green","Service hours per quarter")+'</div>'+
+ donutBlock("Service visit rate",[{v:V.visitPct,c:"amber",l:"Visit for service",t:V.visitPct+"%"},{v:100-V.visitPct,c:"l1",l:"No visit",t:(100-V.visitPct)+"%"}],V.visitPct+"%")+
+ donutBlock("Vehicles sold by year",ys.map(function(y,i){return{v:yrs[y].s,c:yc[i%4],l:y,t:kfmt(yrs[y].s)+" ("+Math.round(100*yrs[y].s/totS)+"%)"}}),kfmt(totS))+
+ donutBlock("Service hours by year",ys.map(function(y,i){return{v:yrs[y].h,c:yc[i%4],l:y,t:kfmt(yrs[y].h)+" ("+Math.round(100*yrs[y].h/totH)+"%)"}}),kfmt(totH))+
+ '</div><div style="font-size:12px;color:var(--mute);margin-top:10px">Read-only. Values come from the backend Sheet (Config tab) and are used in every portal. Each dealership gets an illustrative share of volume (average 0.1%). Required = vehicles sold x visit % x share x hours per visit / productive hours, rounded up, never below the minimum. Certified = rating 6+.</div></div>'}
 function mgmt(){var t=agg(DL,selQ),worst=DL.slice().sort(function(a,b){return dstat(b,selQ).gap-dstat(a,selQ).gap||a.id.localeCompare(b.id)}).slice(0,10),none=DL.filter(function(d){return d.c==0}).length;
  return assump()+qsel()+'<div class="grid k4">'+kpi(fmt(t.r),"Technicians required, "+QS[selQ])+kpi(fmt(t.c),"Certified today (rating 6+)",col(t.p))+kpi(fmt(t.gap),"Gap to close",t.gap?"red":"green")+kpi(t.p+"%","Readiness",col(t.p))+'</div>'+
  '<div class="grid k2" style="margin-top:12px"><div class="card"><h2>Required vs ready, '+QS[0]+' to '+QS[QS.length-1]+'</h2>'+chart(DL)+'</div>'+
@@ -300,7 +323,7 @@ function render(){
  if(!canGo(nav.s,nav.d,nav.e))nav=session.role=="management"?{s:"home",d:0,e:0}:{s:"dealer",d:session.d,e:0};
  var who=session.role=="management"?"MSIL Management":session.role=="dealer"?DL[session.d].id:DL[session.d].emps[session.e].id;
  var canBack=(session.role=="management"&&nav.s!="home")||(session.role=="dealer"&&nav.s=="emp");
- hd.innerHTML='<div class="hrow"><div><h1>SHEV Skill Readiness</h1><p>Dealer training prototype · launch June 2028'+(session.role=="management"?' · '+fmt(DL.length)+' dealerships · '+fmt(DL.reduce(function(a,d){return a+d.emps.length},0))+' employees':'')+'</p></div><div class="who">'+who+'<br>'+(BACK?'<span id="sync">Live, updated '+stamp()+'</span><br><a class="link wl" onclick="shev.refresh()">Refresh</a> · ':'')+'<a class="link wl" onclick="shev.logout()">Log out</a></div></div>';
+ hd.innerHTML='<div class="hrow"><div><h1>New Tech Readiness</h1><p>Dealer training prototype · launch June 2028'+(session.role=="management"?' · '+fmt(DL.length)+' dealerships · '+fmt(DL.reduce(function(a,d){return a+d.emps.length},0))+' employees':'')+'</p></div><div class="who">'+who+'<br>'+(BACK?'<span id="sync">Live, updated '+stamp()+'</span><br><a class="link wl" onclick="shev.refresh()">Refresh</a> · ':'')+'<a class="link wl" onclick="shev.logout()">Log out</a></div></div>';
  ap.innerHTML=(note?'<div class="alert a">'+esc(note)+'</div>':'')+(quiz?quizView():'')+(quiz?'':(canBack?'<div class="row"><button class="tab" onclick="shev.back()">← Back</button></div>':'')+(nav.s=="home"?mgmt():nav.s=="dealer"?dlr(nav.d):emp(nav.d,nav.e)))}
 window.shev={
  go:function(s,d,e){nav={s:s,d:d||0,e:e||0};render();window.scrollTo(0,0)},
